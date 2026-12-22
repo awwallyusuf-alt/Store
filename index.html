@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Online Store</title>
+<meta name="theme-color" content="#2e7d32">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%232e7d32'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle'%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--text:#222;--muted:#666;--line:#ddd;--green:#2e7d32;--price:#d32f2f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1f1a;--card:#262b25;--text:#eee;--muted:#aaa;--line:#3a403a;--price:#ff8a80;color-scheme:dark}}
+body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text);padding:8px;margin:0}
+h1{text-align:center;color:var(--green);margin:5px 0;font-size:22px}
+h2,h3{margin:10px 0 4px}
+.top{display:flex;gap:4px;margin:6px 0}
+.top button{padding:10px 5px;border-radius:20px;border:1px solid var(--green);background:var(--card);color:var(--text);font-weight:bold;flex:1;font-size:13px}
+.top button.active{background:var(--green);color:#fff}
+input,select{width:100%;padding:11px;margin:4px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);box-sizing:border-box;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.item img,.noimg{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:40px;background:var(--bg)}
+.item.out{opacity:.55}.unit{font-size:12px;color:var(--muted)}.price{color:var(--price);font-weight:bold}
+.qty{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:6px}
+.qty button{width:38px;height:38px;font-size:20px;border-radius:50%;border:0;background:var(--green);color:#fff}
+.cart{background:var(--green);color:#fff;padding:12px;border-radius:12px;margin-top:10px}
+.cart input{border:0}
+.waBtn{background:#25D366;color:#fff;border:0;padding:14px;width:100%;border-radius:10px;font-size:18px;font-weight:bold;margin-top:8px}
+.card{background:var(--card);padding:10px;border-radius:10px;margin-top:8px;border:1px solid var(--line)}
+.b{padding:10px;border:0;border-radius:8px;font-weight:bold;color:#fff;background:var(--green)}
+.row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}.row .b{flex:1}
+.thumb{width:56px;height:56px;border-radius:8px;object-fit:cover;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:26px}
+#nPrev{display:none;width:120px;height:120px;object-fit:cover;border-radius:10px;margin:6px 0}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:#222;color:#fff;padding:12px 18px;border-radius:24px;font-size:14px;display:none;z-index:9;max-width:90%;text-align:center}
+</style></head>
+<body>
+<h1 id="logo">Loading…</h1>
+<p id="tag" style="text-align:center;margin:0;font-size:14px"></p>
+<div class="top" id="tabs"><button id="bShop" class="active" onclick="show('shop')">🛒 SHOP</button><button id="bOwner" style="display:none" onclick="show('owner')">🔒 OWNER</button></div>
+
+<div id="pShop">
+<div id="pausedMsg" class="card" style="display:none;text-align:center">⏸ This store is temporarily closed. Please check back soon.</div>
+<input id="sQ" placeholder="🔍 Search items…" oninput="renderShop()">
+<div class="grid" id="grid"></div>
+<div class="cart"><b>🧺 My Basket</b><div id="cartList">Empty</div><hr>
+<p style="margin:4px 0">Goods: <b id="tGoods">₦0</b> | Delivery: <b id="tDeliv">₦0</b></p>
+<h2 style="margin:5px 0">Total: <span id="tGrand">₦0</span></h2>
+<input id="cName" placeholder="Your name">
+<input id="cAddr" placeholder="Delivery address">
+<input id="cPhone" placeholder="Phone 0803..." type="tel">
+<div id="payInfo"></div><button class="waBtn" onclick="sendOrder()">📲 ORDER ON WHATSAPP</button></div>
+</div>
+
+<div id="pPlans" style="display:none"></div>
+<div id="pNone" style="display:none"><div class="card" id="noneMsg">This is an online store. Please open your store's link.</div></div>
+
+<div id="pLogin" style="display:none"><div class="card"><h3>🔒 Owner Login</h3>
+<input id="lEmail" placeholder="Phone number" autocomplete="username"><input id="lPass" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password">
+<button class="b" style="width:100%" onclick="login()">OPEN</button>
+<button class="b" style="width:100%;margin-top:6px;background:#666" onclick="forgot()">Forgot PIN?</button>
+<button class="b" style="width:100%;margin-top:6px;background:#999" onclick="show('shop')">CANCEL</button></div></div>
+
+<div id="pOwner" style="display:none">
+<h2>📦 Orders</h2><div class="card">Orders: <b id="mCount">0</b> | Goods sold: <b id="mSales">₦0</b></div><div id="oList">No orders yet</div>
+<h2>➕ Add Item</h2>
+<div class="card"><div class="row"><button class="b" onclick="pickPhoto('new',true)">📷 TAKE PHOTO</button><button class="b" style="background:#555" onclick="pickPhoto('new',false)">🖼️ GALLERY</button></div>
+<img id="nPrev" alt="">
+<input id="nName" placeholder="Item name e.g Peak Milk"><input id="nPrice" type="number" placeholder="Price ₦"><input id="nUnit" placeholder="Unit e.g 1 tin, 1 carton"><input id="nStock" type="number" min="0" placeholder="How many in store (optional)">
+<button class="b" style="width:100%" onclick="addItem()">ADD ITEM</button></div>
+<h2>🛍️ My Items</h2><div id="oItems"></div>
+<h2>⚙️ Store Settings</h2>
+<div class="card"><input id="sName" placeholder="Store name"><input id="sTag" placeholder="Short line e.g Open 8am-9pm, Nassarawa GRA"><input id="sWa" placeholder="WhatsApp 2348031234567" type="tel"><input id="sDeliv" type="number" placeholder="Delivery fee ₦">
+<label style="font-size:13px">Store colour</label><input id="sColor" type="color" style="height:44px;padding:2px">
+<h3>💳 Payment Account</h3><input id="sBank" placeholder="Bank name"><input id="sAccName" placeholder="Account name"><input id="sAccNum" type="tel" placeholder="Account number">
+<button class="b" style="width:100%" onclick="saveSettings()">SAVE SETTINGS</button></div>
+<div class="card"><h3>🔑 Change my PIN</h3><input id="npin" inputmode="numeric" placeholder="New PIN (4 to 8 digits)" autocomplete="new-password"><button class="b" style="width:100%" onclick="chPin()">SAVE PIN</button></div>
+<button class="b" style="width:100%;margin-top:12px;background:#666" onclick="logout()">🔒 LOG OUT</button>
+</div>
+
+<div id="pPlat" style="display:none">
+<h2>🏬 Create a Store</h2>
+<div class="card"><input id="pSlug" placeholder="Store link name e.g mama-provisions"><input id="pName" placeholder="Store name"><input id="pWa" type="tel" placeholder="Store WhatsApp 2348031234567"><input id="pOwnerPhone" type="tel" placeholder="Owner phone number"><input id="pOwnerPin" inputmode="numeric" placeholder="Owner PIN (4 to 8 digits)">
+<button class="b" style="width:100%" onclick="createStore()">CREATE STORE</button></div>
+<h2>💰 Price Plan Page</h2>
+<div class="card"><p class="unit" style="margin:0 0 4px">New store owners see this page at <b>?plans</b></p>
+<input id="plHead" placeholder="Headline"><input id="plSetup" type="number" placeholder="Setup price ₦"><input id="plMonthly" type="number" placeholder="Monthly price ₦"><input id="plNote" placeholder="Short note e.g Pay by bank transfer"><input id="plWa" type="tel" placeholder="Your WhatsApp 2348031234567"><input id="plDemo" placeholder="Demo store link name (optional)">
+<label class="unit">Benefits (one per line)</label><textarea id="plFeat" rows="7" style="width:100%;padding:11px;margin:4px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);box-sizing:border-box;font-size:15px;font-family:inherit"></textarea>
+<button class="b" style="width:100%" onclick="savePlan()">SAVE PRICE PLAN</button>
+<a class="b" style="display:block;text-align:center;text-decoration:none;margin-top:6px;background:#555" href="?plans" target="_blank">👀 VIEW PRICE PAGE</a></div>
+<h2>📋 All Stores</h2><div id="pList">None yet</div>
+<button class="b" style="width:100%;margin-top:12px;background:#666" onclick="logout()">🔒 LOG OUT</button>
+</div>
+<div id="toast"></div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fGal" accept="image/*" hidden>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,setDoc,updateDoc,deleteDoc,onSnapshot,collection,addDoc,serverTimestamp,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,updatePassword,signOut,onAuthStateChanged,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const CFG={apiKey:"AIzaSyD-WZ8b3TKX-Fdf7uYW__aPdGl3THQ0ndo",authDomain:"yankaba-fresh-13c3d.firebaseapp.com",projectId:"yankaba-fresh-13c3d",appId:"1:312996000732:web:220f442a9fef35fa329519"};
+const PLAT="awwallyusuf@gmail.com",PLAT_EMAILS=["awwallyusuf@gmail.com","2348065566468@phone.results.app"];
+const phoneEmail=p=>p+"@phone.results.app",pinPw=p=>"pin-"+p,validPin=p=>/^\d{4,8}$/.test(p);
+// ===== PRICE PLAN starting values. Change them from the ?admin page =====
+let PLAN={headline:"Your own online provision store, ready in 1 day",
+ features:["Customers order from their phone and the order lands on your WhatsApp","Add items by taking photos with your phone","Set prices, stock and sold-out in seconds","Show your bank account so customers know where to pay","Your own store link to share on WhatsApp and Facebook","Setup and support included"],
+ setup:15000,monthly:2000,note:"Pay by bank transfer. Cancel any time.",wa:"2348065566468",msg:"Hello, I want my own online store.",demo:""};
+// ================================================================ // platform owner: can create stores and help any store
+
+const app=initializeApp(CFG),db=getFirestore(app),auth=getAuth(app),auth2=getAuth(initializeApp(CFG,"creator"));
+const $=id=>document.getElementById(id);
+const P=new URLSearchParams(location.search);
+const slug=(P.get("s")||"").toLowerCase().replace(/[^a-z0-9-]/g,""),isPlat=P.has("admin");
+let ST=null,prods=[],cart={},orders=[],stores=[],user=null,armed={},photoTarget=null,newImg="",afterLogin=false,isOwner=false,isPlatU=false,unsubO=null,unsubS=null;
+const fmt=n=>"₦"+Number(n||0).toLocaleString();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const digits=s=>{let d=String(s||"").replace(/\D/g,"");if(d.startsWith("0"))d="234"+d.slice(1);return d};
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(tt);tt=setTimeout(()=>t.style.display="none",/Could not|failed|Cannot/i.test(m)?12000:3000)}
+function tap(btn,key,label,fn){if(armed[key]){clearTimeout(armed[key].t);btn.textContent=armed[key].o;delete armed[key];fn();return}const o=btn.textContent;btn.textContent=label;armed[key]={o,t:setTimeout(()=>{btn.textContent=o;delete armed[key]},3000)}}
+const PAGES={plans:"pPlans",shop:"pShop",login:"pLogin",owner:"pOwner",plat:"pPlat",none:"pNone"};
+window.show=p=>{for(const k in PAGES)$(PAGES[k]).style.display=k==p?"block":"none";$("bShop").classList.toggle("active",p=="shop");$("bOwner").classList.toggle("active",p=="owner");if(p=="owner")fillSettings();if(p=="plat")fillPlan()};
+
+// ---------- price plan (saved by you, read by everyone) ----------
+function fillPlan(){if(!$("plHead")||/^pl/.test((document.activeElement&&document.activeElement.id)||""))return;
+ $("plHead").value=PLAN.headline||"";$("plSetup").value=PLAN.setup??"";$("plMonthly").value=PLAN.monthly??"";$("plNote").value=PLAN.note||"";$("plWa").value=PLAN.wa||"";$("plDemo").value=PLAN.demo||"";$("plFeat").value=(PLAN.features||[]).join("\n")}
+onSnapshot(doc(db,"shop","plans"),s=>{if(s.exists())PLAN={...PLAN,...s.data()};if(!slug&&!isPlat&&P.has("plans"))renderPlans();fillPlan()},()=>{});
+window.savePlan=async()=>{const feat=$("plFeat").value.split("\n").map(x=>x.trim()).filter(Boolean);
+ try{await setDoc(doc(db,"shop","plans"),{headline:$("plHead").value.trim()||PLAN.headline,setup:Math.max(0,parseInt($("plSetup").value)||0),monthly:Math.max(0,parseInt($("plMonthly").value)||0),note:$("plNote").value.trim(),wa:$("plWa").value.trim()||PLAN.wa,demo:$("plDemo").value.trim().toLowerCase().replace(/[^a-z0-9-]/g,""),features:feat.length?feat:PLAN.features});toast("✅ Price plan saved")}catch(e){toast("Could not save: "+(e.code||e.message))}};
+
+// ---------- start ----------
+if(!slug&&!isPlat&&P.has("plans")){$("logo").textContent="🛒 Get Your Own Store";$("tabs").style.display="none";renderPlans();show("plans")}
+else if(!slug&&!isPlat){$("logo").textContent="🛒 Online Store";show("none");$("tabs").style.display="none"}
+else if(!slug){$("logo").textContent="🏬 Store Admin";$("tabs").style.display="none";show("login")}
+else{
+ onSnapshot(doc(db,"stores",slug),s=>{
+  if(!s.exists()){ST=null;$("logo").textContent="Store not found";$("noneMsg").textContent="This store does not exist. Check the link.";show("none");return}
+  ST=s.data();document.title=ST.name;$("logo").textContent="🛒 "+ST.name;$("tag").textContent=ST.tagline||"";
+  document.documentElement.style.setProperty("--green",ST.color||"#2e7d32");refreshRole();renderShop();if(isOwner)renderOwner();
+ },()=>toast("Cannot reach the store. Check internet."));
+ onSnapshot(collection(db,"stores",slug,"products"),s=>{prods=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderShop();if(isOwner)renderOwner()},()=>{});
+}
+onAuthStateChanged(auth,u=>{user=u;refreshRole()});
+
+function refreshRole(){
+ const em=user?String(user.email).toLowerCase():"";
+ isPlatU=PLAT_EMAILS.includes(em);isOwner=!!user&&slug&&ST&&(isPlatU||em===String(ST.owner||"").toLowerCase());if(isOwner&&ST.paused&&!isPlatU)isOwner=false;
+ $("bOwner").style.display=isOwner?"block":"none";
+ if(isOwner&&!unsubO){unsubO=onSnapshot(query(collection(db,"stores",slug,"orders"),orderBy("ts","desc"),limit(100)),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrders()},()=>{})}
+ if(!isOwner&&unsubO){unsubO();unsubO=null;orders=[]}
+ if(isPlat&&isPlatU&&!unsubS){unsubS=onSnapshot(collection(db,"stores"),s=>{stores=s.docs.map(d=>({id:d.id,...d.data()}));renderPlat()},e=>toast("Cannot read stores: "+(e.code||e.message)))}
+ if(!isPlatU&&unsubS){unsubS();unsubS=null}
+ if(afterLogin&&user){afterLogin=false;if(isPlat&&isPlatU&&!slug)show("plat");else if(isOwner){show("owner")}else{toast(ST&&ST.paused?"This store is paused. Please contact support to reactivate.":"This account is not the owner of this store.");signOut(auth)}}
+ if(!user&&($("pOwner").style.display!="none"||$("pPlat").style.display!="none"))show(slug?"shop":"login");
+}
+
+// ---------- customer ----------
+function renderPlans(){
+ $("pPlans").innerHTML='<div class="card"><h2 style="margin-top:0">'+esc(PLAN.headline)+'</h2><ul style="padding-left:20px;line-height:1.8">'+PLAN.features.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>'
+ +'<div class="card" style="text-align:center"><div class="unit">One-time setup</div><div class="price" style="font-size:28px">'+fmt(PLAN.setup)+'</div><div class="unit" style="margin-top:10px">Then every month</div><div class="price" style="font-size:28px">'+fmt(PLAN.monthly)+'</div><p class="unit">'+esc(PLAN.note)+'</p></div>'
+ +(PLAN.demo?'<a class="b" style="display:block;text-align:center;text-decoration:none;margin-top:8px;padding:14px" href="?s='+esc(PLAN.demo)+'">👀 SEE A LIVE STORE</a>':'')
+ +'<a class="waBtn" style="display:block;text-align:center;text-decoration:none;box-sizing:border-box" href="https://wa.me/'+digits(PLAN.wa)+'?text='+encodeURIComponent(PLAN.msg)+'" target="_blank">📲 GET MY STORE ON WHATSAPP</a>';
+}
+function renderShop(){
+ if(!ST)return;
+ const closed=!!ST.paused&&!isOwner;$("pausedMsg").style.display=closed?"block":"none";
+ $("sQ").style.display=$("grid").style.display=document.querySelector(".cart").style.display=closed?"none":"";
+ const q=$("sQ").value.trim().toLowerCase(),list=prods.filter(p=>!q||String(p.name).toLowerCase().includes(q));
+ $("grid").innerHTML=list.length?list.map(p=>{const st=p.inStock,out=st===false||st===0,im=p.img&&String(p.img).startsWith("data:image/");
+  return '<div class="item'+(out?' out':'')+'">'+(im?'<img src="'+p.img+'" alt="">':'<div class="noimg">🛒</div>')+'<b>'+esc(p.name)+'</b><br><span class="unit">'+esc(p.unit)+'</span><br><span class="price">'+fmt(p.price)+'</span>'+(typeof st==="number"&&st>0&&st<=5?'<div class="unit" style="color:#d32f2f">Only '+st+' left</div>':'')+(out?'<div class="unit">Sold out</div>':'<div class="qty"><button onclick="qty(\''+p.id+'\',-1)">-</button><span>'+(cart[p.id]||0)+'</span><button onclick="qty(\''+p.id+'\',1)">+</button></div>')+'</div>'}).join(""):'<p style="grid-column:1/3;text-align:center;color:var(--muted)">No items yet</p>';
+ let t=0,l="";for(const id in cart){const p=prods.find(x=>x.id==id);const mx=p&&typeof p.inStock==="number"?p.inStock:Infinity;if(p&&p.inStock!==false&&mx>0){if(cart[id]>mx)cart[id]=mx;t+=p.price*cart[id];l+='<div>'+esc(p.name)+' x '+cart[id]+' = '+fmt(p.price*cart[id])+'</div>'}else delete cart[id]}
+ const dv=Number(ST.delivery)||0,bk=ST.bank||{};
+ $("cartList").innerHTML=t?l:"Empty";$("tGoods").textContent=fmt(t);$("tDeliv").textContent=fmt(dv);$("tGrand").textContent=fmt(t+dv);
+ $("payInfo").innerHTML=bk.a?'<div style="background:rgba(255,255,255,.18);border-radius:8px;padding:8px;margin-top:6px"><b>💳 Pay to:</b><br>'+esc(bk.b)+'<br>'+esc(bk.n)+'<br><b style="font-size:18px">'+esc(bk.a)+'</b><br><span style="font-size:12px">After paying, send the receipt on WhatsApp.</span></div>':'';
+}
+window.renderShop=renderShop;
+window.qty=(id,d)=>{const p=prods.find(x=>x.id==id),mx=p&&typeof p.inStock==="number"?p.inStock:Infinity;if(d>0&&(cart[id]||0)+1>mx){toast("Only "+mx+" available");return}cart[id]=(cart[id]||0)+d;if(cart[id]<=0)delete cart[id];renderShop()};
+window.sendOrder=async()=>{
+ if(!Object.keys(cart).length){toast("Choose items first");return}
+ const name=$("cName").value.trim()||"Customer",addr=$("cAddr").value.trim()||"No address",phone=$("cPhone").value.trim()||"No phone",dv=Number(ST.delivery)||0;
+ let t=0,items=[],m=ST.name.toUpperCase()+" ORDER\nName: "+name+"\nAddress: "+addr+"\nPhone: "+phone+"\n---\n";
+ for(const id in cart){const p=prods.find(x=>x.id==id);if(p){t+=p.price*cart[id];items.push(p.name+" x "+cart[id]);m+=p.name+" x "+cart[id]+" = N"+p.price*cart[id]+"\n"}}
+ m+="\nGoods: N"+t+"\nDelivery: N"+dv+"\nTOTAL: N"+(t+dv)+(ST.bank&&ST.bank.a?"\n\nPAY TO:\n"+ST.bank.b+"\n"+ST.bank.n+"\n"+ST.bank.a:"");
+ try{await addDoc(collection(db,"stores",slug,"orders"),{name:name.slice(0,60),addr:addr.slice(0,120),phone:phone.slice(0,20),items:items.join(", ").slice(0,800),total:t,status:"New",ts:serverTimestamp()})}catch(e){}
+ window.open("https://wa.me/"+digits(ST.wa)+"?text="+encodeURIComponent(m),"_blank");
+ cart={};renderShop();
+};
+
+// ---------- owner login ----------
+let taps=0,tapT;
+$("logo").onclick=()=>{taps++;clearTimeout(tapT);tapT=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;if(isOwner){show("owner");return}show("login");$("lEmail").focus()}};
+window.login=async()=>{const v=$("lEmail").value.trim(),pw=$("lPass").value.trim();let email,pass;
+ if(v.includes("@")){email=v;pass=pw}else{const ph=digits(v);if(ph.length<11){toast("Enter a valid phone number");return}if(!validPin(pw)){toast("PIN must be 4 to 8 digits");return}email=phoneEmail(ph);pass=pinPw(pw)}
+ try{afterLogin=true;await signInWithEmailAndPassword(auth,email,pass);$("lPass").value="";refreshRole()}catch(e){afterLogin=false;toast(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(e.code||"")?"Wrong phone number or PIN":"Login failed: "+(e.code||e.message))}};
+window.forgot=async()=>{const v=$("lEmail").value.trim();if(!v){toast("Type your phone number first");return}
+ if(!v.includes("@")){toast("Please contact the platform owner to reset your PIN.",6000);return}
+ try{await sendPasswordResetEmail(auth,v);toast("✅ Check your email to set a new password")}catch(x){toast("Could not send: "+(x.code||x.message))}};
+window.chPin=async()=>{const v=$("npin").value.trim();if(!validPin(v)){toast("PIN must be 4 to 8 digits");return}
+ if(!String(user.email).endsWith("@phone.results.app")){toast("Change this password in Firebase instead");return}
+ try{await updatePassword(user,pinPw(v));$("npin").value="";toast("PIN changed")}catch(e){toast(e.code=="auth/requires-recent-login"?"Log out, log in again, then change your PIN":"Could not change: "+(e.code||e.message),5000)}};
+// ---------- platform admin ----------
+function link(id){return location.origin+location.pathname+"?s="+id}
+function renderPlat(){
+ $("pList").innerHTML=stores.length?stores.map(s=>'<div class="card"><b>'+esc(s.name)+'</b>'+(s.paused?' <span style="color:#ff9800">⏸ PAUSED</span>':'')+'<br><span class="unit">Owner: '+esc(s.ownerPhone||s.owner)+'</span><br><input readonly value="'+esc(link(s.id))+'" onclick="this.select()"><div class="row" style="margin-bottom:6px"><input id="np_'+esc(s.id)+'" inputmode="numeric" placeholder="New owner PIN" style="margin:0"><button class="b" style="flex:none" onclick="setOwnerPin(\''+esc(s.id)+'\')">Set PIN</button></div><div class="row"><a class="b" style="text-decoration:none;text-align:center" href="'+esc(link(s.id))+'" target="_blank">OPEN</a><button class="b" style="background:#ff9800" onclick="togglePause(\''+esc(s.id)+'\','+(s.paused?"true":"false")+')">'+(s.paused?"▶ RESUME":"⏸ PAUSE")+'</button><button class="b" style="background:red" onclick="delStore(this,\''+esc(s.id)+'\')">🗑️</button></div></div>').join(""):"None yet";
+}
+async function createAccount(phone,pin){
+ const email=phoneEmail(phone),pw=pinPw(pin);
+ try{const c=await createUserWithEmailAndPassword(auth2,email,pw);const uid=c.user.uid;await signOut(auth2);return uid}
+ catch(e){if(e.code==="auth/email-already-in-use"){try{const c=await signInWithEmailAndPassword(auth2,email,pw);const uid=c.user.uid;await signOut(auth2);return uid}catch(x){throw new Error("This phone number already has an account with a different PIN")}}throw e}}
+window.createStore=async()=>{
+ const sl=$("pSlug").value.trim().toLowerCase().replace(/[^a-z0-9-]/g,""),name=$("pName").value.trim(),ph=digits($("pOwnerPhone").value),pin=$("pOwnerPin").value.trim();
+ if(!sl||!name||ph.length<11||!validPin(pin)){toast("Fill link name, store name, owner phone and a PIN of 4 to 8 digits");return}
+ if(stores.some(s=>s.id==sl)){toast("That link name is taken");return}
+ try{await createAccount(ph,pin);await setDoc(doc(db,"stores",sl),{name,tagline:"",wa:$("pWa").value.trim(),owner:phoneEmail(ph),ownerPhone:ph,delivery:0,color:"#2e7d32",bank:{b:"",n:"",a:""}});
+  ["pSlug","pName","pWa","pOwnerPhone","pOwnerPin"].forEach(i=>$(i).value="");toast("✅ Store created. Give the owner the link, phone number and PIN.",6000)}catch(e){toast("Could not create: "+(e.message||e.code),7000)}};
+window.setOwnerPin=async id=>{const st=stores.find(x=>x.id==id),pin=($("np_"+id).value||"").trim();
+ if(!st||!st.ownerPhone){toast("This store uses an email login");return}if(!validPin(pin)){toast("PIN must be 4 to 8 digits");return}
+ try{await createAccount(st.ownerPhone,pin);toast("PIN set. The owner can log in now.",5000)}catch(e){toast("Could not set PIN: "+(e.message||e.code)+". If the owner already has a login, delete that user in Firebase Authentication first, then try again.",10000)}};
+window.togglePause=(id,cur)=>updateDoc(doc(db,"stores",id),{paused:!cur}).then(()=>toast(cur?"▶ Store resumed":"⏸ Store paused")).catch(e=>toast("Could not update: "+(e.code||e.message)));
+window.delStore=(b,id)=>tap(b,"s"+id,"AGAIN?",()=>deleteDoc(doc(db,"stores",id)).catch(()=>toast("Could not delete")));
+</script></body></html>

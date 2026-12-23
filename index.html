@@ -196,6 +196,38 @@ window.forgot=async()=>{const v=$("lEmail").value.trim();if(!v){toast("Type your
 window.chPin=async()=>{const v=$("npin").value.trim();if(!validPin(v)){toast("PIN must be 4 to 8 digits");return}
  if(!String(user.email).endsWith("@phone.results.app")){toast("Change this password in Firebase instead");return}
  try{await updatePassword(user,pinPw(v));$("npin").value="";toast("PIN changed")}catch(e){toast(e.code=="auth/requires-recent-login"?"Log out, log in again, then change your PIN":"Could not change: "+(e.code||e.message),5000)}};
+window.logout=async()=>{await signOut(auth);show(slug?"shop":"login")};
+
+// ---------- photos ----------
+function compress(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const M=420,k=Math.min(1,M/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k),c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);res(c.toDataURL("image/jpeg",0.7))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+window.pickPhoto=(target,camera)=>{photoTarget=target;$(camera?"fCam":"fGal").click()};
+async function onFile(e){const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{toast("Processing photo…");const d=await compress(f);
+  if(photoTarget==="new"){newImg=d;$("nPrev").src=d;$("nPrev").style.display="block";toast("Photo ready. Now add name and price.")}
+  else{await updateDoc(doc(db,"stores",slug,"products",photoTarget),{img:d});toast("✅ Photo updated")}
+ }catch(x){toast("Could not use that photo")}}
+$("fCam").onchange=onFile;$("fGal").onchange=onFile;
+
+// ---------- owner panel ----------
+function renderOwner(){
+ $("oItems").innerHTML=prods.length?prods.map(p=>{const im=p.img&&String(p.img).startsWith("data:image/"),out=p.inStock===false||p.inStock===0;
+  return '<div class="card"><div style="display:flex;gap:8px;align-items:center">'+(im?'<img class="thumb" src="'+p.img+'" alt="">':'<div class="thumb">🛒</div>')+'<div style="flex:1"><b>'+esc(p.name)+'</b><br><span class="unit">'+esc(p.unit)+(out?' · SOLD OUT':'')+'</span></div></div><input id="pr'+p.id+'" type="number" value="'+p.price+'" onchange="setPrice(\''+p.id+'\')"><label class="unit">How many in store (leave empty if not counting)</label><input id="st'+p.id+'" type="number" min="0" value="'+(typeof p.inStock==="number"?p.inStock:"")+'" placeholder="Not counted" onchange="setStock(\''+p.id+'\')"><div class="row"><button class="b" onclick="pickPhoto(\''+p.id+'\',true)">📷</button><button class="b" style="background:#555" onclick="pickPhoto(\''+p.id+'\',false)">🖼️</button><button class="b" style="background:#ff9800" onclick="toggleStock(\''+p.id+'\')">'+(out?'IN STOCK':'SOLD OUT')+'</button><button class="b" style="background:red" onclick="delItem(this,\''+p.id+'\')">🗑️</button></div></div>'}).join(""):"No items yet";
+}
+function fillSettings(){if(!ST)return;const b=ST.bank||{};$("sName").value=ST.name||"";$("sTag").value=ST.tagline||"";$("sWa").value=ST.wa||"";$("sDeliv").value=ST.delivery||0;$("sColor").value=ST.color||"#2e7d32";$("sBank").value=b.b||"";$("sAccName").value=b.n||"";$("sAccNum").value=b.a||""}
+window.saveSettings=async()=>{try{await updateDoc(doc(db,"stores",slug),{name:$("sName").value.trim()||ST.name,tagline:$("sTag").value.trim(),wa:$("sWa").value.trim(),delivery:Math.max(0,parseInt($("sDeliv").value)||0),color:$("sColor").value,bank:{b:$("sBank").value.trim(),n:$("sAccName").value.trim(),a:$("sAccNum").value.trim()}});toast("✅ Saved. Customers see it now.")}catch(e){toast("Could not save: "+(e.code||e.message))}};
+window.addItem=async()=>{const n=$("nName").value.trim(),p=parseInt($("nPrice").value);if(!n||!(p>=0)){toast("Put name and price");return}
+ try{await addDoc(collection(db,"stores",slug,"products"),{name:n.slice(0,80),price:p,unit:($("nUnit").value.trim()||"1 piece").slice(0,40),img:newImg,inStock:($("nStock").value.trim()===""?true:Math.max(0,parseInt($("nStock").value)||0)),ts:serverTimestamp()});$("nName").value=$("nPrice").value=$("nUnit").value=$("nStock").value="";newImg="";$("nPrev").style.display="none";toast("✅ Item added")}catch(e){toast("Could not add: "+(e.code||e.message))}};
+window.setPrice=async id=>{const v=parseInt($("pr"+id).value);if(v>=0){try{await updateDoc(doc(db,"stores",slug,"products",id),{price:v});toast("✅ Price saved")}catch(e){toast("Could not save")}}};
+window.setStock=async id=>{const r=$("st"+id).value.trim(),v=r===""?true:Math.max(0,parseInt(r)||0);try{await updateDoc(doc(db,"stores",slug,"products",id),{inStock:v});toast("✅ Stock saved")}catch(e){toast("Could not save")}};
+window.toggleStock=id=>{const p=prods.find(x=>x.id==id);updateDoc(doc(db,"stores",slug,"products",id),{inStock:(p.inStock===false||p.inStock===0)?true:false}).catch(()=>toast("Could not update"))};
+window.delItem=(b,id)=>tap(b,"d"+id,"AGAIN?",()=>deleteDoc(doc(db,"stores",slug,"products",id)).catch(()=>toast("Could not delete")));
+function renderOrders(){
+ let s=0;orders.forEach(o=>s+=Number(o.total||0));$("mCount").textContent=orders.length;$("mSales").textContent=fmt(s);
+ $("oList").innerHTML=orders.length?orders.map(o=>'<div class="card"><b>'+esc(o.name)+'</b> - '+esc(o.addr)+'<br>'+esc(o.items)+'<br>Goods: '+fmt(o.total)+'<br>📞 '+esc(o.phone)+'<br><span class="unit">'+esc(o.ts&&o.ts.toDate?o.ts.toDate().toLocaleString():"")+'</span> · <b>'+esc(o.status)+'</b><div class="row"><a class="b" style="text-decoration:none;text-align:center;background:#25D366" href="https://wa.me/'+digits(o.phone)+'" target="_blank">💬</a><button class="b" onclick="setStatus(\''+o.id+'\',\''+(o.status=="Done"?"New":"Done")+'\')">'+(o.status=="Done"?"REOPEN":"✅ DONE")+'</button><button class="b" style="background:red" onclick="delOrder(this,\''+o.id+'\')">🗑️</button></div></div>').join(""):"No orders yet";
+}
+window.setStatus=(id,st)=>updateDoc(doc(db,"stores",slug,"orders",id),{status:st}).catch(()=>toast("Could not update"));
+window.delOrder=(b,id)=>tap(b,"o"+id,"AGAIN?",()=>deleteDoc(doc(db,"stores",slug,"orders",id)).catch(()=>toast("Could not delete")));
+
 // ---------- platform admin ----------
 function link(id){return location.origin+location.pathname+"?s="+id}
 function renderPlat(){

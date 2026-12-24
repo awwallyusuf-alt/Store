@@ -38,8 +38,8 @@ input,select{width:100%;padding:11px;margin:4px 0;border-radius:8px;border:1px s
 
 <div id="pShop">
 <div id="pausedMsg" class="card" style="display:none;text-align:center">⏸ This store is temporarily closed. Please check back soon.</div>
-<input id="sQ" placeholder="🔍 Search items…" oninput="renderShop()">
-<div class="grid" id="grid"></div>
+<input id="sQ" placeholder="🔍 Search items…" oninput="onSearch()">
+<div class="grid" id="grid"></div><div id="moreWrap"></div>
 <div class="cart"><b>🧺 My Basket</b><div id="cartList">Empty</div><hr>
 <p style="margin:4px 0">Goods: <b id="tGoods">₦0</b> | Delivery: <b id="tDeliv">₦0</b></p>
 <h2 style="margin:5px 0">Total: <span id="tGrand">₦0</span></h2>
@@ -110,7 +110,8 @@ const app=initializeApp(CFG),db=getFirestore(app),auth=getAuth(app),auth2=getAut
 const $=id=>document.getElementById(id);
 const P=new URLSearchParams(location.search);
 const slug=(P.get("s")||"").toLowerCase().replace(/[^a-z0-9-]/g,""),isPlat=P.has("admin");
-let ST=null,prods=[],cart={},orders=[],stores=[],user=null,armed={},photoTarget=null,newImg="",afterLogin=false,isOwner=false,isPlatU=false,unsubO=null,unsubS=null;
+let ST=null,prods=[],cart={},orders=[],stores=[],user=null,armed={},photoTarget=null,newImg="",afterLogin=false,isOwner=false,isPlatU=false,unsubO=null,unsubS=null,autoOpened=false;
+const ownerMode=P.has("owner");let plimit=ownerMode?1000:20,unsubP=null;
 const fmt=n=>"₦"+Number(n||0).toLocaleString();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const digits=s=>{let d=String(s||"").replace(/\D/g,"");if(d.startsWith("0"))d="234"+d.slice(1);return d};
@@ -136,14 +137,15 @@ else{
   ST=s.data();document.title=ST.name;$("logo").textContent="🛒 "+ST.name;$("tag").textContent=ST.tagline||"";
   document.documentElement.style.setProperty("--green",ST.color||"#2e7d32");refreshRole();renderShop();if(isOwner)renderOwner();
  },()=>toast("Cannot reach the store. Check internet."));
- onSnapshot(collection(db,"stores",slug,"products"),s=>{prods=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderShop();if(isOwner)renderOwner()},()=>{});
+ subProducts();
 }
-onAuthStateChanged(auth,u=>{user=u;refreshRole()});
+onAuthStateChanged(auth,u=>{user=u;refreshRole();if(!u&&ownerMode&&slug&&!isPlat)show("login")});
 
 function refreshRole(){
  const em=user?String(user.email).toLowerCase():"";
  isPlatU=PLAT_EMAILS.includes(em);isOwner=!!user&&slug&&ST&&(isPlatU||em===String(ST.owner||"").toLowerCase());if(isOwner&&ST.paused&&!isPlatU)isOwner=false;
- $("bOwner").style.display=isOwner?"block":"none";
+ $("bOwner").style.display=isOwner&&ownerMode?"block":"none";
+ if(isOwner&&ownerMode&&!autoOpened&&!afterLogin){autoOpened=true;show("owner")}
  if(isOwner&&!unsubO){unsubO=onSnapshot(query(collection(db,"stores",slug,"orders"),orderBy("ts","desc"),limit(100)),s=>{orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrders()},()=>{})}
  if(!isOwner&&unsubO){unsubO();unsubO=null;orders=[]}
  if(isPlat&&isPlatU&&!unsubS){unsubS=onSnapshot(collection(db,"stores"),s=>{stores=s.docs.map(d=>({id:d.id,...d.data()}));renderPlat()},e=>toast("Cannot read stores: "+(e.code||e.message)))}
@@ -166,12 +168,17 @@ function renderShop(){
  const q=$("sQ").value.trim().toLowerCase(),list=prods.filter(p=>!q||String(p.name).toLowerCase().includes(q));
  $("grid").innerHTML=list.length?list.map(p=>{const st=p.inStock,out=st===false||st===0,im=p.img&&String(p.img).startsWith("data:image/");
   return '<div class="item'+(out?' out':'')+'">'+(im?'<img src="'+p.img+'" alt="">':'<div class="noimg">🛒</div>')+'<b>'+esc(p.name)+'</b><br><span class="unit">'+esc(p.unit)+'</span><br><span class="price">'+fmt(p.price)+'</span>'+(typeof st==="number"&&st>0&&st<=5?'<div class="unit" style="color:#d32f2f">Only '+st+' left</div>':'')+(out?'<div class="unit">Sold out</div>':'<div class="qty"><button onclick="qty(\''+p.id+'\',-1)">-</button><span>'+(cart[p.id]||0)+'</span><button onclick="qty(\''+p.id+'\',1)">+</button></div>')+'</div>'}).join(""):'<p style="grid-column:1/3;text-align:center;color:var(--muted)">No items yet</p>';
+ $("moreWrap").innerHTML=(!q&&prods.length>=plimit&&!closed)?'<button class="b" style="width:100%;margin-top:8px;padding:12px" onclick="moreItems()">Show more items</button>':'';
  let t=0,l="";for(const id in cart){const p=prods.find(x=>x.id==id);const mx=p&&typeof p.inStock==="number"?p.inStock:Infinity;if(p&&p.inStock!==false&&mx>0){if(cart[id]>mx)cart[id]=mx;t+=p.price*cart[id];l+='<div>'+esc(p.name)+' x '+cart[id]+' = '+fmt(p.price*cart[id])+'</div>'}else delete cart[id]}
  const dv=Number(ST.delivery)||0,bk=ST.bank||{};
  $("cartList").innerHTML=t?l:"Empty";$("tGoods").textContent=fmt(t);$("tDeliv").textContent=fmt(dv);$("tGrand").textContent=fmt(t+dv);
  $("payInfo").innerHTML=bk.a?'<div style="background:rgba(255,255,255,.18);border-radius:8px;padding:8px;margin-top:6px"><b>💳 Pay to:</b><br>'+esc(bk.b)+'<br>'+esc(bk.n)+'<br><b style="font-size:18px">'+esc(bk.a)+'</b><br><span style="font-size:12px">After paying, send the receipt on WhatsApp.</span></div>':'';
 }
 window.renderShop=renderShop;
+// customers load 20 items first (the owner loads all); "Show more" and searching load the rest
+function subProducts(){if(unsubP)unsubP();unsubP=onSnapshot(query(collection(db,"stores",slug,"products"),orderBy("name"),limit(plimit)),s=>{prods=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name)));renderShop();if(isOwner)renderOwner()},()=>{})}
+window.moreItems=()=>{plimit+=20;subProducts()};
+window.onSearch=()=>{if($("sQ").value.trim()&&plimit<1000){plimit=1000;subProducts()}else renderShop()};
 window.qty=(id,d)=>{const p=prods.find(x=>x.id==id),mx=p&&typeof p.inStock==="number"?p.inStock:Infinity;if(d>0&&(cart[id]||0)+1>mx){toast("Only "+mx+" available");return}cart[id]=(cart[id]||0)+d;if(cart[id]<=0)delete cart[id];renderShop()};
 window.sendOrder=async()=>{
  if(!Object.keys(cart).length){toast("Choose items first");return}
@@ -186,7 +193,7 @@ window.sendOrder=async()=>{
 
 // ---------- owner login ----------
 let taps=0,tapT;
-$("logo").onclick=()=>{taps++;clearTimeout(tapT);tapT=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;if(isOwner){show("owner");return}show("login");$("lEmail").focus()}};
+$("logo").onclick=()=>{if(!ownerMode)return;taps++;clearTimeout(tapT);tapT=setTimeout(()=>taps=0,2000);if(taps>=5){taps=0;if(isOwner){show("owner");return}show("login");$("lEmail").focus()}};
 window.login=async()=>{const v=$("lEmail").value.trim(),pw=$("lPass").value.trim();let email,pass;
  if(v.includes("@")){email=v;pass=pw}else{const ph=digits(v);if(ph.length<11){toast("Enter a valid phone number");return}if(!validPin(pw)){toast("PIN must be 4 to 8 digits");return}email=phoneEmail(ph);pass=pinPw(pw)}
  try{afterLogin=true;await signInWithEmailAndPassword(auth,email,pass);$("lPass").value="";refreshRole()}catch(e){afterLogin=false;toast(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(e.code||"")?"Wrong phone number or PIN":"Login failed: "+(e.code||e.message))}};
@@ -231,7 +238,7 @@ window.delOrder=(b,id)=>tap(b,"o"+id,"AGAIN?",()=>deleteDoc(doc(db,"stores",slug
 // ---------- platform admin ----------
 function link(id){return location.origin+location.pathname+"?s="+id}
 function renderPlat(){
- $("pList").innerHTML=stores.length?stores.map(s=>'<div class="card"><b>'+esc(s.name)+'</b>'+(s.paused?' <span style="color:#ff9800">⏸ PAUSED</span>':'')+'<br><span class="unit">Owner: '+esc(s.ownerPhone||s.owner)+'</span><br><input readonly value="'+esc(link(s.id))+'" onclick="this.select()"><div class="row" style="margin-bottom:6px"><input id="np_'+esc(s.id)+'" inputmode="numeric" placeholder="New owner PIN" style="margin:0"><button class="b" style="flex:none" onclick="setOwnerPin(\''+esc(s.id)+'\')">Set PIN</button></div><div class="row"><a class="b" style="text-decoration:none;text-align:center" href="'+esc(link(s.id))+'" target="_blank">OPEN</a><button class="b" style="background:#ff9800" onclick="togglePause(\''+esc(s.id)+'\','+(s.paused?"true":"false")+')">'+(s.paused?"▶ RESUME":"⏸ PAUSE")+'</button><button class="b" style="background:red" onclick="delStore(this,\''+esc(s.id)+'\')">🗑️</button></div></div>').join(""):"None yet";
+ $("pList").innerHTML=stores.length?stores.map(s=>'<div class="card"><b>'+esc(s.name)+'</b>'+(s.paused?' <span style="color:#ff9800">⏸ PAUSED</span>':'')+'<br><span class="unit">Owner: '+esc(s.ownerPhone||s.owner)+'</span><br><label>Customer link (share this one)</label><input readonly value="'+esc(link(s.id))+'" onclick="this.select()"><label>Owner link (only for the shop owner)</label><input readonly value="'+esc(link(s.id)+"&owner")+'" onclick="this.select()"><div class="row" style="margin-bottom:6px"><input id="np_'+esc(s.id)+'" inputmode="numeric" placeholder="New owner PIN" style="margin:0"><button class="b" style="flex:none" onclick="setOwnerPin(\''+esc(s.id)+'\')">Set PIN</button></div><div class="row"><a class="b" style="text-decoration:none;text-align:center" href="'+esc(link(s.id))+'" target="_blank">OPEN</a><button class="b" style="background:#ff9800" onclick="togglePause(\''+esc(s.id)+'\','+(s.paused?"true":"false")+')">'+(s.paused?"▶ RESUME":"⏸ PAUSE")+'</button><button class="b" style="background:red" onclick="delStore(this,\''+esc(s.id)+'\')">🗑️</button></div></div>').join(""):"None yet";
 }
 async function createAccount(phone,pin){
  const email=phoneEmail(phone),pw=pinPw(pin);
@@ -242,7 +249,7 @@ window.createStore=async()=>{
  if(!sl||!name||ph.length<11||!validPin(pin)){toast("Fill link name, store name, owner phone and a PIN of 4 to 8 digits");return}
  if(stores.some(s=>s.id==sl)){toast("That link name is taken");return}
  try{await createAccount(ph,pin);await setDoc(doc(db,"stores",sl),{name,tagline:"",wa:$("pWa").value.trim(),owner:phoneEmail(ph),ownerPhone:ph,delivery:0,color:"#2e7d32",bank:{b:"",n:"",a:""}});
-  ["pSlug","pName","pWa","pOwnerPhone","pOwnerPin"].forEach(i=>$(i).value="");toast("✅ Store created. Give the owner the link, phone number and PIN.",6000)}catch(e){toast("Could not create: "+(e.message||e.code),7000)}};
+  ["pSlug","pName","pWa","pOwnerPhone","pOwnerPin"].forEach(i=>$(i).value="");toast("✅ Store created. Give the owner the owner link (ending in &owner), phone number and PIN.",6000)}catch(e){toast("Could not create: "+(e.message||e.code),7000)}};
 window.setOwnerPin=async id=>{const st=stores.find(x=>x.id==id),pin=($("np_"+id).value||"").trim();
  if(!st||!st.ownerPhone){toast("This store uses an email login");return}if(!validPin(pin)){toast("PIN must be 4 to 8 digits");return}
  try{await createAccount(st.ownerPhone,pin);toast("PIN set. The owner can log in now.",5000)}catch(e){toast("Could not set PIN: "+(e.message||e.code)+". If the owner already has a login, delete that user in Firebase Authentication first, then try again.",10000)}};
